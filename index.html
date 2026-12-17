@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prediksi Pendinginan Cairan – Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --kertas: #F2F5F7;      /* latar: abu kebiruan, seperti meja lab */
+    --putih: #FFFFFF;
+    --tinta: #14283A;       /* teks utama */
+    --baja: #5A6E80;        /* teks sekunder */
+    --garis: #D5DEE6;
+    --panas: #D9480F;       /* air panas */
+    --sejuk: #1C7C8C;       /* suhu ruangan / target tercapai */
+    --target: #14283A;
+    --font-judul: "Barlow Semi Condensed", "Arial Narrow", sans-serif;
+    --font-teks: "Source Sans 3", "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--kertas); color: var(--tinta); font: 400 17px/1.55 var(--font-teks); }
+  a { color: var(--sejuk); }
+  :focus-visible { outline: 3px solid var(--sejuk); outline-offset: 2px; }
+  .bungkus { max-width: 1120px; margin: 0 auto; padding: 0 20px; }
+
+  /* ---------- kepala ---------- */
+  header.atas { padding: 28px 0 8px; }
+  .atas .bungkus { display: flex; gap: 16px; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; }
+  h1 { font: 700 clamp(30px, 4.6vw, 46px)/1.05 var(--font-judul); margin: 0; letter-spacing: -0.01em; }
+  .sub { margin: 6px 0 0; color: var(--baja); max-width: 62ch; }
+  .koneksi { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; color: var(--baja); }
+  .titik { width: 10px; height: 10px; border-radius: 50%; background: #A9B6C2; flex: none; }
+  .titik.hidup { background: var(--sejuk); box-shadow: 0 0 0 4px rgba(28,124,140,.18); }
+  .tombol { font: 600 15px var(--font-teks); border: 1.5px solid var(--tinta); background: transparent; color: var(--tinta);
+            padding: 8px 14px; border-radius: 6px; cursor: pointer; }
+  .tombol:hover { background: var(--tinta); color: var(--putih); }
+  .tombol.utama { background: var(--tinta); color: var(--putih); }
+  .tombol.utama:hover { background: #24425C; }
+  .kanan-atas { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+
+  /* ---------- panggung utama: termometer + kurva ---------- */
+  .panggung { display: grid; grid-template-columns: 290px 1fr; gap: 28px; margin-top: 22px;
+              background: var(--putih); border: 1px solid var(--garis); border-radius: 14px; padding: 26px; }
+  .termo { display: grid; grid-template-columns: 54px 1fr; gap: 18px; align-items: stretch; }
+  .tabung { position: relative; width: 54px; height: 300px; border-radius: 27px; background: #E7EDF2; overflow: hidden;
+            border: 1px solid var(--garis); }
+  .isi { position: absolute; left: 0; right: 0; bottom: 0; height: 0%;
+         background: linear-gradient(to top, var(--sejuk), #E8A33D 55%, var(--panas));
+         background-size: 100% 300px; background-position: bottom; transition: height .8s ease; }
+  .garis-target { position: absolute; left: -6px; right: -6px; height: 0; border-top: 2px dashed var(--tinta); bottom: 0%;
+                  transition: bottom .8s ease; }
+  .angka-utama { min-width: 0; display: flex; flex-direction: column; justify-content: space-between; padding: 4px 0; }
+  .suhu-besar { font: 700 clamp(48px, 5.6vw, 68px)/0.95 var(--font-judul); white-space: nowrap; color: var(--panas); font-variant-numeric: tabular-nums; }
+  .suhu-besar small { font-size: 0.45em; font-weight: 600; margin-left: 2px; }
+  .ket { font-size: 15px; color: var(--baja); margin: 4px 0 0; }
+  .sisa { font: 700 40px/1 var(--font-judul); font-variant-numeric: tabular-nums; }
+  .sisa small { font-size: 0.5em; font-weight: 600; }
+  .tercapai .sisa { color: var(--sejuk); }
+
+  .kurva-kepala { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  h2 { font: 700 26px/1.15 var(--font-judul); margin: 0; }
+  .rentang { display: inline-flex; border: 1.5px solid var(--garis); border-radius: 8px; overflow: hidden; }
+  .rentang button { font: 600 14px var(--font-teks); border: 0; background: transparent; color: var(--baja); padding: 6px 12px; cursor: pointer; }
+  .rentang button[aria-pressed="true"] { background: var(--tinta); color: var(--putih); }
+  .legenda { display: flex; gap: 18px; flex-wrap: wrap; font-size: 15px; color: var(--baja); margin: 8px 0 4px; }
+  .legenda span::before { content: ""; display: inline-block; width: 18px; height: 3px; margin-right: 6px; vertical-align: middle; background: currentColor; }
+  .legenda .l-air { color: var(--panas); } .legenda .l-udara { color: var(--sejuk); }
+  .legenda .l-target::before { background: none; border-top: 2px dashed var(--tinta); height: 0; }
+  .legenda span { color: var(--baja); }
+  .legenda .l-air::before { background: var(--panas); } .legenda .l-udara::before { background: var(--sejuk); }
+  .wadah-grafik { position: relative; height: 300px; }
+
+  /* ---------- baris angka ---------- */
+  .angka { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 18px; border-top: 1px solid var(--garis); }
+  .angka div { padding: 16px 4px 4px; }
+  .angka div + div { border-left: 1px solid var(--garis); padding-left: 20px; }
+  .angka b { display: block; font: 700 32px/1.1 var(--font-judul); font-variant-numeric: tabular-nums; }
+  .status-teks { margin-top: 18px; padding: 14px 16px; border-left: 4px solid var(--baja); background: #F6F8FA; border-radius: 0 8px 8px 0; }
+  .status-teks.ok { border-color: var(--sejuk); background: #E8F4F5; }
+  .status-teks p { margin: 0; }
+
+  /* ---------- bagian bawah ---------- */
+  section.bagian { margin-top: 44px; }
+  section.bagian > p.pengantar { color: var(--baja); max-width: 70ch; margin: 6px 0 16px; }
+  .tabel-wadah { overflow-x: auto; background: var(--putih); border: 1px solid var(--garis); border-radius: 12px; }
+  table { border-collapse: collapse; width: 100%; min-width: 400px; font-variant-numeric: tabular-nums; }
+  caption { text-align: left; padding: 14px 16px 4px; font-weight: 600; }
+  th, td { padding: 9px 12px; text-align: right; border-bottom: 1px solid #E8EDF1; }
+  th:first-child, td:first-child { text-align: left; }
+  thead th { color: var(--baja); font-weight: 600; font-size: 15px; }
+  tr.reptile td { font-weight: 700; color: var(--sejuk); }
+  .dua-kolom { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .temuan { margin: 18px 0 0; padding-left: 20px; max-width: 75ch; }
+  .temuan li + li { margin-top: 8px; }
+
+  ol.langkah { list-style: none; padding: 0; margin: 16px 0 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; counter-reset: l; }
+  ol.langkah li { counter-increment: l; background: var(--putih); border: 1px solid var(--garis); border-radius: 12px; padding: 18px; }
+  ol.langkah li::before { content: counter(l); display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
+                          background: var(--tinta); color: var(--putih); font: 700 16px var(--font-judul); margin-bottom: 8px; }
+  ol.langkah h3 { font: 700 20px/1.2 var(--font-judul); margin: 0 0 4px; }
+  ol.langkah p { margin: 0; color: var(--baja); font-size: 16px; }
+
+  /* ---------- mode pemilik ---------- */
+  dialog { border: 1px solid var(--garis); border-radius: 14px; padding: 24px; width: min(440px, 92vw); color: var(--tinta); }
+  dialog::backdrop { background: rgba(20,40,58,.45); }
+  dialog h2 { margin-bottom: 6px; }
+  label { display: block; font-weight: 600; margin: 14px 0 6px; }
+  input[type=password], input[type=number] { width: 100%; font: 400 17px var(--font-teks); padding: 10px 12px; border: 1.5px solid var(--garis); border-radius: 8px; }
+  input[type=range] { width: 100%; accent-color: var(--panas); }
+  .baris-tombol { display: flex; gap: 10px; justify-content: flex-end; margin-top: 18px; flex-wrap: wrap; }
+  .pesan { margin: 10px 0 0; font-size: 15px; min-height: 1.4em; }
+  .pesan.salah { color: #B42318; } .pesan.benar { color: var(--sejuk); }
+  .catatan { font-size: 14px; color: var(--baja); margin: 8px 0 0; }
+
+  footer { margin: 48px 0 30px; color: var(--baja); font-size: 15px; }
+  .peringatan { background: #FFF4E5; border: 1px solid #F5C98B; border-radius: 10px; padding: 12px 14px; margin-top: 16px; display: none; }
+  .peringatan.tampil { display: block; }
+
+  @media (max-width: 860px) {
+    .panggung { grid-template-columns: 1fr; }
+    .termo { grid-template-columns: 54px 1fr; }
+    .tabung { height: 200px; }
+    .dua-kolom, ol.langkah { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 520px) {
+    .angka { grid-template-columns: 1fr; }
+    .angka div + div { border-left: 0; padding-left: 4px; border-top: 1px solid var(--garis); }
+  }
+  @media (prefers-reduced-motion: reduce) { .isi, .garis-target { transition: none; } }
+</style>
+</head>
+<body>
+
+<header class="atas">
+  <div class="bungkus">
+    <div>
+      <h1>Kapan air ini mencapai suhu target?</h1>
+      <p class="sub">Alat ESP32 mengukur suhu air dan udara setiap 5 detik, lalu menebak sisa waktunya. Tebakan diperbaiki sendiri dengan meta-learning (Reptile) dari menit-menit awal di wadah yang belum pernah dilihatnya.</p>
+    </div>
+    <div class="kanan-atas">
+      <span class="koneksi"><span class="titik" id="titik"></span><span id="teksKoneksi">Menghubungi alat…</span></span>
+      <button class="tombol" id="bukaPemilik" type="button">Mode pemilik</button>
+    </div>
+  </div>
+</header>
+
+<main class="bungkus">
+  <div class="peringatan" id="peringatan" role="alert"></div>
+
+  <section class="panggung" aria-label="Kondisi saat ini">
+    <div class="termo">
+      <div class="tabung" role="img" aria-label="Termometer suhu air" id="tabung">
+        <div class="isi" id="isi"></div>
+        <div class="garis-target" id="garisTarget" title="Target"></div>
+      </div>
+      <div class="angka-utama" id="angkaUtama">
+        <div>
+          <div class="suhu-besar"><span id="suhuAir">–</span><small>°C</small></div>
+          <p class="ket">Suhu air sekarang</p>
+        </div>
+        <div>
+          <div class="sisa"><span id="sisa">–</span> <small>menit</small></div>
+          <p class="ket" id="ketSisa">Perkiraan sisa waktu</p>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="kurva-kepala">
+        <h2>Kurva pendinginan</h2>
+        <div class="rentang" role="group" aria-label="Rentang waktu grafik">
+          <button type="button" data-jam="0.5" aria-pressed="true">30 menit</button>
+          <button type="button" data-jam="1" aria-pressed="false">1 jam</button>
+          <button type="button" data-jam="6" aria-pressed="false">6 jam</button>
+        </div>
+      </div>
+      <div class="legenda"><span class="l-air">Suhu air</span><span class="l-udara">Suhu udara</span><span class="l-target">Target</span></div>
+      <div class="wadah-grafik"><canvas id="grafik" aria-label="Grafik suhu air dan udara terhadap waktu"></canvas></div>
+    </div>
+  </section>
+
+  <div class="angka">
+    <div><b id="target">–</b><span class="ket">Target (°C)</span></div>
+    <div><b id="suhuUdara">–</b><span class="ket">Suhu udara (°C)</span></div>
+    <div><b id="selisih">–</b><span class="ket">Selisih air dan udara (°C)</span></div>
+  </div>
+  <div class="status-teks" id="kotakStatus"><p><strong>Status alat:</strong> <span id="status">–</span></p></div>
+
+  <section class="bagian" aria-labelledby="judulHasil">
+    <h2 id="judulHasil">Hasil dari data nyata</h2>
+    <p class="pengantar">Model dilatih dari 6 wadah (gelas kaca, tumbler stainless, gelas plastik, mangkuk logam, mangkuk keramik, botol logam) dan diuji di botol kaca yang tidak pernah dipakai saat pelatihan. Angka di tabel adalah rata-rata galat tebakan waktu dalam menit; makin kecil makin baik. K adalah jumlah sampel dari menit-menit awal di wadah baru.</p>
+    <div class="dua-kolom">
+      <div class="tabel-wadah">
+        <table>
+          <caption>Leave-one-out: tiap wadah latih bergantian jadi wadah baru</caption>
+          <thead><tr><th scope="col">Strategi</th><th scope="col">K=0</th><th scope="col">K=1</th><th scope="col">K=3</th><th scope="col">K=5</th></tr></thead>
+          <tbody>
+            <tr><td>S1 Model global</td><td>9,0</td><td>9,0</td><td>9,0</td><td>9,0</td></tr>
+            <tr><td>S3 Koreksi offset</td><td>9,0</td><td>9,9</td><td>9,0</td><td>8,4</td></tr>
+            <tr><td>S4 Fine-tuning</td><td>9,0</td><td>9,5</td><td>8,8</td><td>8,3</td></tr>
+            <tr><td>S5 Fine-tuning + L2</td><td>9,0</td><td>9,3</td><td>8,6</td><td>8,2</td></tr>
+            <tr class="reptile"><td>S6 Reptile</td><td>9,2</td><td>8,1</td><td>7,3</td><td>6,8</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="tabel-wadah">
+        <table>
+          <caption>Wadah uji: botol kaca 150 ml</caption>
+          <thead><tr><th scope="col">Strategi</th><th scope="col">K=0</th><th scope="col">K=1</th><th scope="col">K=3</th><th scope="col">K=5</th></tr></thead>
+          <tbody>
+            <tr><td>S1 Model global</td><td>4,5</td><td>4,5</td><td>4,5</td><td>4,5</td></tr>
+            <tr><td>S3 Koreksi offset</td><td>4,5</td><td>6,2</td><td>5,8</td><td>5,2</td></tr>
+            <tr><td>S4 Fine-tuning</td><td>4,5</td><td>5,9</td><td>5,6</td><td>5,0</td></tr>
+            <tr><td>S5 Fine-tuning + L2</td><td>4,5</td><td>5,7</td><td>5,5</td><td>5,0</td></tr>
+            <tr class="reptile"><td>S6 Reptile</td><td>4,6</td><td>3,8</td><td>3,6</td><td>3,0</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <ul class="temuan">
+      <li>Reptile memberi galat paling kecil begitu ada satu sampel atau lebih; di botol kaca galatnya turun dari 4,6 ke 3,0 menit.</li>
+      <li>Fine-tuning biasa hampir tidak membantu. Di menit-menit awal sebagian panas terserap dinding wadah, sehingga sampel awal membuat model mengira wadah cepat dingin.</li>
+      <li>Latih dari nol (S2) tidak dicantumkan: galatnya melonjak sampai 41–121 menit pada K = 2–3.</li>
+      <li>Data masih terbatas (6 wadah latih, 1 wadah uji), jadi selisih 1–2 menit antarstrategi belum diuji secara statistik.</li>
+    </ul>
+  </section>
+
+  <section class="bagian" aria-labelledby="judulCara">
+    <h2 id="judulCara">Cara alat menebak</h2>
+    <ol class="langkah">
+      <li><h3>Mengukur</h3><p>Dua probe DS18B20 membaca suhu air dan suhu udara. Laju pendinginan dihitung dari 60 detik terakhir.</p></li>
+      <li><h3>Menebak</h3><p>Model k(x) = w₀ + w₁x + w₂x² menebak seberapa cepat wadah melepas panas, lalu alat menghitung maju sampai suhu target.</p></li>
+      <li><h3>Belajar</h3><p>Di menit ke-2 sampai ke-6, alat mengambil satu sampel tiap menit dan menyesuaikan diri dengan Reptile.</p></li>
+    </ol>
+  </section>
+
+  <footer>Data langsung dari ESP32 lewat Adafruit IO. Halaman memperbarui diri setiap 10 detik.</footer>
+</main>
+
+<dialog id="dialogPemilik" aria-labelledby="judulPemilik">
+  <h2 id="judulPemilik">Mode pemilik</h2>
+  <div id="bagianMasuk">
+    <p class="catatan">Masukkan Adafruit IO Key untuk mengubah target. Key hanya disimpan di browser ini, tidak dikirim ke tempat lain selain Adafruit IO.</p>
+    <label for="inputKey">Adafruit IO Key</label>
+    <input type="password" id="inputKey" autocomplete="off" placeholder="aio_…">
+    <p class="pesan" id="pesanMasuk" aria-live="polite"></p>
+    <div class="baris-tombol">
+      <button class="tombol" type="button" id="batalMasuk">Batal</button>
+      <button class="tombol utama" type="button" id="tombolMasuk">Masuk</button>
+    </div>
+  </div>
+  <div id="bagianTarget" hidden>
+    <label for="inputTarget">Target baru (°C)</label>
+    <input type="range" id="geserTarget" min="40" max="80" step="1" value="63" aria-label="Geser target">
+    <input type="number" id="inputTarget" min="40" max="80" step="1" value="63">
+    <p class="catatan">Atur target sebelum menahan tombol di alat. Kalau diubah di tengah percobaan, tebakan lama dihapus.</p>
+    <p class="pesan" id="pesanTarget" aria-live="polite"></p>
+    <div class="baris-tombol">
+      <button class="tombol" type="button" id="tombolKeluar">Keluar dari mode pemilik</button>
+      <button class="tombol" type="button" id="tutupDialog">Tutup</button>
+      <button class="tombol utama" type="button" id="kirimTarget">Kirim target</button>
+    </div>
+  </div>
+</dialog>
+
+<script>
+// ================== PENGATURAN ==================
+const USERNAME = "yuli_agustin";          // username Adafruit IO
+const FEED = { air: "suhu-cairan", udara: "suhu-udara", sisa: "sisa-menit", status: "status", target: "target" };
+const PERBARUI_MS = 10000;                 // perbarui angka tiap 10 detik
+const ONLINE_DETIK = 60;                   // dianggap online kalau data < 60 detik
+const SKALA_MIN = 20, SKALA_MAX = 100;     // skala termometer
+// ================================================
+const API = `https://io.adafruit.com/api/v2/${USERNAME}/feeds`;
+const $ = (id) => document.getElementById(id);
+let jamGrafik = 0.5, targetSekarang = null, grafik;
+
+function ambilKey() { try { return localStorage.getItem("aioKey") || ""; } catch (e) { return ""; } }
+function simpanKey(k) { try { k ? localStorage.setItem("aioKey", k) : localStorage.removeItem("aioKey"); } catch (e) {} }
+
+async function ambilJSON(url) {
+  const r = await fetch(url, { cache: "no-store" });
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+}
+async function nilaiTerakhir(feed) {
+  try { return await ambilJSON(`${API}/${feed}/data/last`); } catch (e) { return null; }
+}
+const fmt = (v, d = 1) => (v === null || v === undefined || isNaN(v)) ? "–" : Number(v).toFixed(d).replace(".", ",");
+
+function tampilkanPeringatan(teks) { const p = $("peringatan"); p.textContent = teks; p.classList.toggle("tampil", !!teks); }
+
+async function perbaruiAngka() {
+  const [air, udara, sisa, status, target] = await Promise.all(
+    [FEED.air, FEED.udara, FEED.sisa, FEED.status, FEED.target].map(nilaiTerakhir));
+
+  if (!air && !udara && !status) {
+    tampilkanPeringatan("Data belum bisa diambil dari Adafruit IO. Pastikan kelima feed sudah publik dan ESP32 pernah mengirim data.");
+  } else tampilkanPeringatan("");
+
+  const vAir = air ? parseFloat(air.value) : NaN;
+  const vUdara = udara ? parseFloat(udara.value) : NaN;
+  targetSekarang = target ? parseFloat(target.value) : targetSekarang;
+
+  $("suhuAir").textContent = fmt(vAir);
+  $("suhuUdara").textContent = fmt(vUdara);
+  $("selisih").textContent = (isNaN(vAir) || isNaN(vUdara)) ? "–" : fmt(vAir - vUdara);
+  $("target").textContent = fmt(targetSekarang, 0);
+
+  // termometer
+  const persen = (v) => Math.max(0, Math.min(100, (v - SKALA_MIN) / (SKALA_MAX - SKALA_MIN) * 100));
+  $("isi").style.height = isNaN(vAir) ? "0%" : persen(vAir) + "%";
+  $("garisTarget").style.bottom = (targetSekarang == null || isNaN(targetSekarang)) ? "-10%" : persen(targetSekarang) + "%";
+  $("tabung").setAttribute("aria-label", `Termometer: suhu air ${fmt(vAir)} °C, target ${fmt(targetSekarang, 0)} °C`);
+
+  // sisa waktu & status
+  const teksStatus = status ? String(status.value) : "";
+  const tercapai = teksStatus.startsWith("TERCAPAI");
+  const vSisa = sisa ? parseFloat(sisa.value) : NaN;
+  $("angkaUtama").classList.toggle("tercapai", tercapai);
+  if (tercapai) { $("sisa").textContent = "0"; $("ketSisa").textContent = "Target sudah tercapai"; }
+  else { $("sisa").textContent = fmt(vSisa); $("ketSisa").textContent = "Perkiraan sisa waktu"; }
+  $("status").textContent = teksStatus || "Belum ada status dari alat";
+  $("kotakStatus").classList.toggle("ok", tercapai);
+
+  // koneksi
+  const waktu = air ? new Date(air.created_at) : (status ? new Date(status.created_at) : null);
+  const umur = waktu ? (Date.now() - waktu.getTime()) / 1000 : Infinity;
+  const hidup = umur < ONLINE_DETIK;
+  $("titik").classList.toggle("hidup", hidup);
+  $("teksKoneksi").textContent = !waktu ? "Belum ada data dari alat"
+    : hidup ? `Alat online · data ${Math.round(umur)} detik lalu`
+    : `Alat offline · data terakhir ${waktu.toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" })}`;
+}
+
+async function dataGrafik(feed) {
+  const mulai = new Date(Date.now() - jamGrafik * 3600 * 1000).toISOString();
+  try {
+    if (jamGrafik <= 1) {
+      const d = await ambilJSON(`${API}/${feed}/data?start_time=${encodeURIComponent(mulai)}&limit=1000`);
+      return d.map(p => ({ x: new Date(p.created_at).getTime(), y: parseFloat(p.value) }))
+              .filter(p => !isNaN(p.y)).sort((a, b) => a.x - b.x);
+    }
+    const c = await ambilJSON(`${API}/${feed}/data/chart?hours=${jamGrafik}&resolution=5`);
+    return c.data.map(([t, v]) => ({ x: new Date(t).getTime(), y: parseFloat(v) })).filter(p => !isNaN(p.y));
+  } catch (e) { return []; }
+}
+
+function jamMenit(ms) { const d = new Date(ms); return d.getHours().toString().padStart(2, "0") + ":" + d.getMinutes().toString().padStart(2, "0"); }
+
+async function perbaruiGrafik() {
+  const [air, udara] = await Promise.all([dataGrafik(FEED.air), dataGrafik(FEED.udara)]);
+  const kiri = Date.now() - jamGrafik * 3600 * 1000, kanan = Date.now();
+  const garisTarget = (targetSekarang == null || isNaN(targetSekarang)) ? [] : [{ x: kiri, y: targetSekarang }, { x: kanan, y: targetSekarang }];
+  const data = { datasets: [
+    { label: "Suhu air", data: air, borderColor: "#D9480F", backgroundColor: "#D9480F", borderWidth: 2.5, pointRadius: 0, tension: 0.2 },
+    { label: "Suhu udara", data: udara, borderColor: "#1C7C8C", backgroundColor: "#1C7C8C", borderWidth: 2, pointRadius: 0, tension: 0.2 },
+    { label: "Target", data: garisTarget, borderColor: "#14283A", borderDash: [6, 5], borderWidth: 1.5, pointRadius: 0 }
+  ]};
+  if (!grafik) {
+    grafik = new Chart($("grafik"), {
+      type: "line", data,
+      options: {
+        responsive: true, maintainAspectRatio: false, animation: false, parsing: false,
+        interaction: { mode: "nearest", axis: "x", intersect: false },
+        plugins: { legend: { display: false },
+          tooltip: { callbacks: { title: (it) => jamMenit(it[0].parsed.x), label: (it) => `${it.dataset.label}: ${fmt(it.parsed.y)} °C` } } },
+        scales: {
+          x: { type: "linear", min: kiri, max: kanan, grid: { display: false },
+               ticks: { callback: (v) => jamMenit(v), maxTicksLimit: 7, color: "#5A6E80" } },
+          y: { suggestedMin: 20, suggestedMax: 90, grid: { color: "#E8EDF1" },
+               ticks: { color: "#5A6E80", callback: (v) => v + "°" } }
+        }
+      }
+    });
+  } else {
+    grafik.data = data;
+    grafik.options.scales.x.min = kiri; grafik.options.scales.x.max = kanan;
+    grafik.update("none");
+  }
+}
+
+// tombol rentang waktu
+document.querySelectorAll(".rentang button").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll(".rentang button").forEach(x => x.setAttribute("aria-pressed", "false"));
+  b.setAttribute("aria-pressed", "true");
+  jamGrafik = parseFloat(b.dataset.jam);
+  perbaruiGrafik();
+}));
+
+// ---------------- mode pemilik ----------------
+const dlg = $("dialogPemilik");
+function tampilBagianPemilik() {
+  const adaKey = !!ambilKey();
+  $("bagianMasuk").hidden = adaKey; $("bagianTarget").hidden = !adaKey;
+  if (adaKey && targetSekarang && !isNaN(targetSekarang)) { $("geserTarget").value = targetSekarang; $("inputTarget").value = targetSekarang; }
+  $("bukaPemilik").textContent = adaKey ? "Ubah target" : "Mode pemilik";
+}
+$("bukaPemilik").addEventListener("click", () => { tampilBagianPemilik(); $("pesanMasuk").textContent = ""; $("pesanTarget").textContent = ""; dlg.showModal(); });
+$("batalMasuk").addEventListener("click", () => dlg.close());
+$("tutupDialog").addEventListener("click", () => dlg.close());
+
+$("tombolMasuk").addEventListener("click", async () => {
+  const k = $("inputKey").value.trim(), p = $("pesanMasuk");
+  p.className = "pesan";
+  if (!k) { p.textContent = "Isi Adafruit IO Key terlebih dahulu."; p.classList.add("salah"); return; }
+  p.textContent = "Memeriksa key…";
+  try {
+    const r = await fetch(`${API}?x-aio-key=${encodeURIComponent(k)}`, { cache: "no-store" });
+    if (!r.ok) throw new Error(r.status);
+    simpanKey(k); $("inputKey").value = "";
+    tampilBagianPemilik();
+  } catch (e) {
+    p.textContent = "Key tidak diterima Adafruit IO. Periksa lagi key dan username di halaman ini."; p.classList.add("salah");
+  }
+});
+$("geserTarget").addEventListener("input", (e) => { $("inputTarget").value = e.target.value; });
+$("inputTarget").addEventListener("input", (e) => { $("geserTarget").value = e.target.value; });
+
+$("kirimTarget").addEventListener("click", async () => {
+  const v = parseFloat($("inputTarget").value), p = $("pesanTarget");
+  p.className = "pesan";
+  if (isNaN(v) || v < 40 || v > 80) { p.textContent = "Target harus antara 40 dan 80 °C."; p.classList.add("salah"); return; }
+  p.textContent = "Mengirim…";
+  try {
+    const r = await fetch(`${API}/${FEED.target}/data`, {
+      method: "POST", headers: { "Content-Type": "application/json", "X-AIO-Key": ambilKey() },
+      body: JSON.stringify({ value: v })
+    });
+    if (r.status === 401 || r.status === 403) { simpanKey(""); tampilBagianPemilik(); throw new Error("key"); }
+    if (!r.ok) throw new Error(r.status);
+    p.textContent = `Target ${v} °C terkirim. Alat menerimanya dalam beberapa detik.`; p.classList.add("benar");
+    targetSekarang = v; perbaruiAngka(); perbaruiGrafik();
+  } catch (e) {
+    p.textContent = e.message === "key" ? "Key ditolak. Masuk lagi dengan key yang benar."
+                                        : "Target gagal terkirim. Periksa koneksi internet lalu coba lagi.";
+    p.classList.add("salah");
+  }
+});
+$("tombolKeluar").addEventListener("click", () => { simpanKey(""); tampilBagianPemilik(); dlg.close(); });
+
+// ---------------- jalankan ----------------
+tampilBagianPemilik();
+perbaruiAngka().then(perbaruiGrafik);
+setInterval(perbaruiAngka, PERBARUI_MS);
+setInterval(perbaruiGrafik, PERBARUI_MS * 3);
+</script>
+</body>
+</html>
